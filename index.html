@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sismos CO">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Sismos Colombia</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#0b1220;--panel:#101a2e;--panel2:#1a2438;--border:#23304a;--text:#e6ecf5;--muted:#8fa3c0;--acc:#ff6b35;--good:#38d39f;--warn:#ffd23f;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,'Segoe UI',Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+/* HEADER */
+header{background:linear-gradient(90deg,#101b30,#1a2438);padding:calc(6px + var(--safe-t)) 12px 6px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);gap:8px;z-index:1200}
+header h1{font-size:16px;font-weight:800;white-space:nowrap}
+header h1 span{color:var(--acc)}
+header .status{font-size:10px;color:var(--muted);line-height:1.3}
+header .status b{color:var(--good)}
+header .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:4px}
+/* BOTONES HEADER */
+.hbtn{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;min-height:38px}
+.hbtn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+/* ALERTA */
+#alertbar{display:none;background:#7a1e1e;color:#fff;padding:11px 14px;font-size:13px;font-weight:700;align-items:center;gap:8px;z-index:1100;border-bottom:1px solid #a52b2b}
+#alertbar.show{display:flex}
+#alertbar .close{margin-left:auto;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;padding:0 4px}
+/* MAPA */
+#map{flex:1;position:relative;z-index:1}
+.legend{position:absolute;top:10px;left:10px;background:rgba(11,18,32,.88);border:1px solid var(--border);border-radius:10px;padding:6px 9px;font-size:9px;color:var(--muted);z-index:800;line-height:1.7;backdrop-filter:blur(4px)}
+.legend .row{display:flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+/* BOTTOM SHEET */
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);border-radius:18px 18px 0 0;z-index:900;display:flex;flex-direction:column;max-height:62%;box-shadow:0 -8px 30px rgba(0,0,0,.5);transition:transform .28s ease}
+#sheet.collapsed{transform:translateY(calc(100% - 54px - var(--safe-b)))}
+.grabber{width:40px;height:4px;background:var(--border);border-radius:3px;margin:9px auto 4px}
+#sheet .tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+#sheet .tab{flex:1;text-align:center;padding:9px 4px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;background:none;border:none}
+#sheet .tab.active{color:var(--acc);border-bottom:2px solid var(--acc)}
+#sheet .body{overflow-y:auto;flex:1;padding-bottom:var(--safe-b)}
+#stats{padding:9px 14px 4px;font-size:11px;color:var(--muted)}
+#stats b{color:var(--good)}
+#list{padding:4px 8px}
+.eq{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin:5px 2px;cursor:pointer;min-height:56px}
+.eq:active{transform:scale(.98);border-color:var(--acc)}
+.eq .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.eq .mag{font-weight:800;font-size:16px;min-width:38px}
+.eq .place{font-size:13px;font-weight:600;line-height:1.3}
+.eq .meta{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4}
+.mag-0,.mag-1,.mag-2{color:#8fa3c0}.mag-3{color:#ffd23f}.mag-4{color:#ff8c42}.mag-5{color:#ff5a5a}
+.loading{text-align:center;padding:34px 16px;color:var(--muted);font-size:13px}
+/* FILTROS */
+#filters{display:none;padding:12px 14px calc(16px + var(--safe-b));flex-direction:column;gap:10px}
+#filters.show{display:flex}
+#filters .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#filters label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
+#filters select,#filters input[type=date]{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:11px 9px;border-radius:9px;font-size:14px;width:100%;min-height:42px}
+#filters .factions{display:flex;gap:10px}
+#filters button{flex:1;padding:12px;border-radius:10px;border:none;cursor:pointer;font-weight:700;font-size:14px;min-height:44px}
+#filters .fsearch{background:var(--acc);color:#fff}
+#filters .f24h{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+.leaflet-popup-content b{display:block;font-size:13px;margin-bottom:4px}
+.pop-meta{font-size:12px;line-height:1.6;color:#222}
+@media(min-width:900px){
+  #sheet{left:auto;right:0;top:0;bottom:0;width:380px;max-height:none;border-radius:0;border-left:1px solid var(--border);transform:none!important;box-shadow:none}
+  #sheet.collapsed{transform:none!important}
+  .grabber{display:none}
+  .legend{top:auto;bottom:20px;left:12px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:8px">
+    <div style="font-size:22px">🌋</div>
+    <div>
+      <h1>Sismos <span>CO</span></h1>
+      <div class="status"><span class="dot"></span><span id="src">SGC</span></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button class="hbtn" onclick="toggleSheet()" id="sheetbtn">Lista</button>
+    <button class="hbtn" onclick="openFilters()">Filtros</button>
+  </div>
+</header>
+
+<div id="alertbar"><span>🚨</span><span id="alertmsg"></span><button class="close" onclick="closeAlert()">✕</button></div>
+
+<div id="map"></div>
+<div class="legend">
+  <div class="row"><span class="dot" style="background:#7ec8ff"></span>&lt;3.0</div>
+  <div class="row"><span class="dot" style="background:#ffd23f"></span>3–3.9</div>
+  <div class="row"><span class="dot" style="background:#ff8c42"></span>4–4.9</div>
+  <div class="row"><span class="dot" style="background:#ff5a5a"></span>≥5</div>
+</div>
+
+<div id="sheet">
+  <div class="grabber"></div>
+  <div class="tabs">
+    <button class="tab active" id="tab-list" onclick="showTab('list')">Sismos</button>
+    <button class="tab" id="tab-filt" onclick="showTab('filt')">Filtros</button>
+  </div>
+  <div class="body">
+    <div id="filters">
+      <div class="fgrid">
+        <label>Desde<input type="date" id="from"></label>
+        <label>Hasta<input type="date" id="to"></label>
+      </div>
+      <label>Magnitud mínima<select id="minmag">
+        <option value="0">Todas</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5">5</option></select></label>
+      <label>Departamento<select id="dept"><option value="">Todos</option></select></label>
+      <div class="factions">
+        <button class="fsearch" onclick="doSearch()">Buscar</button>
+        <button class="f24h" onclick="quickLast()">Últimas 24h</button>
+      </div>
+    </div>
+    <div id="listarea">
+      <div id="stats"><span>Cargando…</span><span id="count"></span></div>
+      <div id="list"><div class="loading">Consultando SGC…</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API='https://api.sgc.gov.co/biweekly/biweekly_earthquakes';
+let map,markers=new Map(),allData=[];
+let sheetCollapsed=false;
+
+function magClass(m){return 'mag-'+Math.max(0,Math.min(5,Math.floor(m)))}
+function magColor(m){if(m>=5)return'#ff5a5a';if(m>=4)return'#ff8c42';if(m>=3)return'#ffd23f';return'#7ec8ff'}
+function initMap(){
+  map=L.map('map').setView([4.0,-74.0],6);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OSM © CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+}
+function fmt(iso){if(!iso)return'—';const d=new Date(iso.replace(' ','T'));return d.toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short'})}
+function deptOf(p){if(!p)return'';const m=p.match(/\-\s*([A-Za-zÁÉÍÓÚÑáéíóúñ\s]+),\s*Colombia/i);return m?m[1].trim():''}
+async function fetchSismos(){
+  const f=document.getElementById('from').value,t=document.getElementById('to').value;
+  const r=await fetch(`${API}?startdate=${f}&enddate=${t}`,{headers:{Accept:'application/json'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();return j.features||[];
+}
+async function loadData(){
+  const l=document.getElementById('list');
+  l.innerHTML='<div class="loading">Consultando SGC…</div>';
+  try{allData=await fetchSismos();renderAll()}
+  catch(e){l.innerHTML=`<div class="loading">Error: ${e.message}. Reintenta.</div>`;document.getElementById('count').textContent='—'}
+}
+function renderAll(){
+  const minmag=+document.getElementById('minmag').value||0;
+  const dept=document.getElementById('dept').value;
+  let data=allData;
+  if(minmag>0)data=data.filter(x=>x.properties.mag>=minmag);
+  if(dept)data=data.filter(x=>deptOf(x.properties.place)===dept);
+  populateDept();renderMarkers(data);renderList(data);checkAlerts(data);
+}
+function populateDept(){
+  const sel=document.getElementById('dept'),cur=sel.value;
+  const set=new Set(allData.map(x=>deptOf(x.properties.place)).filter(Boolean));
+  sel.innerHTML='<option value="">Todos</option>'+[...set].sort().map(d=>`<option>${d}</option>`).join('');
+  if([...set].includes(cur))sel.value=cur;
+}
+function renderMarkers(data){
+  markers.forEach(m=>map.removeLayer(m));markers.clear();
+  data.forEach(eq=>{
+    const p=eq.properties,[lng,lat]=eq.geometry.coordinates,c=magColor(p.mag);
+    const mk=L.circleMarker([lat,lng],{radius:p.mag>=5?13:p.mag>=4?10:p.mag>=3?8:5,color:c,fillColor:c,fillOpacity:.55,weight:1.5});
+    mk.bindPopup(popupHTML(eq));mk.addTo(map);markers.set(eq.id,mk);
+  });
+  if(data.length)map.fitBounds(L.latLngBounds(data.map(e=>e.geometry.coordinates.slice(0,2).reverse())),{padding:[20,20],maxZoom:8});
+}
+function popupHTML(eq){
+  const p=eq.properties;
+  return `<b>${p.place||'—'}</b><div class="pop-meta"><b style="color:${magColor(p.mag)}">Magnitud ${p.mag}</b>
+  Profundidad: ${p.depth!=null?p.depth+' km':'—'}<br>Fecha: ${fmt(p.localTime)}<br>
+  ${p.closerTowns?'Cerca: '+p.closerTowns.split(',').slice(0,3).join(',')+'<br>':''}
+  ${p.felt?'<b style="color:#ff8c42">SISMO SENTIDO</b>':''}</div>`;
+}
+function renderList(data){
+  const l=document.getElementById('list');
+  const s=[...data].sort((a,b)=>new Date(b.properties.utcTime)-new Date(a.properties.utcTime));
+  document.getElementById('count').textContent=`${s.length} sismo(s)`;
+  if(!s.length){l.innerHTML='<div class="loading">Sin resultados.</div>';return}
+  l.innerHTML='';
+  s.forEach(eq=>{
+    const p=eq.properties;
+    const d=document.createElement('div');d.className='eq';
+    d.innerHTML=`<div class="top"><span class="mag ${magClass(p.mag)}">M${p.mag}</span><span class="place">${p.place||'—'}</span></div>
+      <div class="meta">${fmt(p.localTime)} · Prof. ${p.depth??'—'} km${p.felt?' · <b style="color:#ff8c42">Sentido</b>':''}</div>`;
+    d.onclick=()=>{const c=markers.get(eq.id);if(c){map.setView(eq.geometry.coordinates.slice(0,2).reverse(),9);c.openPopup();}};
+    l.appendChild(d);
+  });
+}
+function checkAlerts(data){
+  const now=Date.now();
+  const recent=data.filter(eq=>now-new Date(eq.properties.utcTime.replace(' ','T')).getTime()<24*3600*1000);
+  const strong=recent.filter(eq=>eq.properties.mag>=4.0);
+  if(strong.length){
+    const top=strong.sort((a,b)=>b.properties.mag-a.properties.mag)[0],p=top.properties;
+    showAlert(`SISMO ${p.mag} M — ${p.place||''}. Sentido: ${p.felt?'SÍ':'no'}. ${fmt(p.localTime)}`);
+  }
+}
+function showAlert(msg){
+  document.getElementById('alertmsg').textContent=msg;
+  document.getElementById('alertbar').classList.add('show');
+  try{new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA').play()}catch(e){}
+  if('Notification' in window&&Notification.permission==='granted')new Notification('🚨 Sismo fuerte',{body:msg});
+}
+function closeAlert(){document.getElementById('alertbar').classList.remove('show')}
+function doSearch(){showTab('list');loadData()}
+function quickLast(){
+  const t=new Date(),f=new Date(t.getTime()-24*3600*1000),z=d=>d.toISOString().slice(0,10);
+  document.getElementById('to').value=z(t);document.getElementById('from').value=z(f);
+  showTab('list');loadData();
+}
+function showTab(name){
+  const list=name==='list';
+  document.getElementById('tab-list').classList.toggle('active',list);
+  document.getElementById('tab-filt').classList.toggle('active',!list);
+  document.getElementById('listarea').style.display=list?'':'none';
+  document.getElementById('filters').classList.toggle('show',!list);
+}
+function toggleSheet(){document.getElementById('sheet').classList.toggle('collapsed')}
+function openFilters(){showTab('filt');document.getElementById('sheet').classList.remove('collapsed')}
+function defaults(){
+  const t=new Date(),f=new Date(t.getTime()-7*24*3600*1000),z=d=>d.toISOString().slice(0,10);
+  document.getElementById('to').value=z(t);document.getElementById('from').value=z(f);
+  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
+}
+initMap();defaults();loadData();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
